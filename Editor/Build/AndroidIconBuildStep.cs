@@ -38,7 +38,11 @@ namespace OccasionKit.EditorTools
             var retired = ReleasedIconRegistry.Load().Where(id => icons.All(i => i.id != id)).ToList();
 
             if (icons.Count == 0 && retired.Count == 0)
+            {
+                // The Java classes ship in every Android build: keep them under R8 so the runtime still finds them.
+                AddProguardRule(path);
                 return;
+            }
 
             var target = Process(path, icons, retired, (int)PlayerSettings.Android.minSdkVersion < 26);
             ReleasedIconRegistry.Add(icons.Select(i => i.id));
@@ -253,7 +257,10 @@ namespace OccasionKit.EditorTools
             var file = Path.Combine(path, "proguard-unity.txt");
 
             if (!File.Exists(file))
+            {
+                Debug.LogWarning($"[OccasionKit] {file} not found. If Minify is on, add \"{rule}\" to your ProGuard rules.");
                 return;
+            }
 
             var text = File.ReadAllText(file);
 
