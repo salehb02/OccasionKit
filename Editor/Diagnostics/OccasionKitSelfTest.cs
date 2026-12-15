@@ -302,6 +302,7 @@ namespace OccasionKit.EditorTools
   </application>
 </manifest>");
 
+            var res = Path.Combine(root, "src", "main", "res");
             var icon = TestIcon(out var texture);
 
             try
@@ -309,7 +310,11 @@ namespace OccasionKit.EditorTools
                 var target = AndroidIconBuildStep.Process(root, new[] { icon }, new[] { "old_event" }, true);
                 Check("Launcher activity found", target == "com.unity3d.player.UnityPlayerActivity", target);
 
-                // Run twice: Gradle projects can be reused, so the step must not stack aliases.
+                // Run twice: Gradle projects can be reused, so the step must not stack aliases. Before the second run,
+                // leave files of an icon removed since the first one: they must go (their color would be missing).
+                File.WriteAllText(Path.Combine(res, "mipmap-anydpi-v26", "occasionkit_removed.xml"), "<adaptive-icon/>");
+                File.WriteAllText(Path.Combine(res, "mipmap-mdpi", "occasionkit_removed_fg.png"), "");
+                File.WriteAllText(Path.Combine(res, "mipmap-mdpi", "app_icon.png"), "");
                 AndroidIconBuildStep.Process(root, new[] { icon }, new[] { "old_event" }, true);
             }
             finally
@@ -337,11 +342,12 @@ namespace OccasionKit.EditorTools
             Check("Showable icons", icons?.GetAttribute("value", ns) == "default,selftest", icons?.GetAttribute("value", ns));
             Check("All aliases", all?.GetAttribute("value", ns) == "default,selftest,old_event", all?.GetAttribute("value", ns));
 
-            var res = Path.Combine(root, "src", "main", "res");
             Check("Adaptive icon xml", File.Exists(Path.Combine(res, "mipmap-anydpi-v26", "occasionkit_selftest.xml")));
             Check("Foreground layers per density", new[] { "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi" }.All(d => File.Exists(Path.Combine(res, "mipmap-" + d, "occasionkit_selftest_fg.png"))));
             Check("Legacy icons", File.Exists(Path.Combine(res, "mipmap-xxxhdpi", "occasionkit_selftest_round.png")));
             Check("Background color resource", File.ReadAllText(Path.Combine(res, "values", "occasionkit_colors.xml")).Contains("occasionkit_selftest_bg"));
+            Check("Removed icon's resources deleted", !File.Exists(Path.Combine(res, "mipmap-anydpi-v26", "occasionkit_removed.xml")) && !File.Exists(Path.Combine(res, "mipmap-mdpi", "occasionkit_removed_fg.png")));
+            Check("Other resources kept", File.Exists(Path.Combine(res, "mipmap-mdpi", "app_icon.png")));
             Check("Keep rule added once", File.ReadAllText(Path.Combine(root, "proguard-unity.txt")).Split('\n').Count(l => l.Contains("com.occasionkit")) == 1);
             Note("Output: " + root);
         }

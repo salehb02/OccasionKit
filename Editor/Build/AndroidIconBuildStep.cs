@@ -21,6 +21,7 @@ namespace OccasionKit.EditorTools
         private const string AliasPrefix = "com.occasionkit.Icon_";
         private const string Receiver = "com.occasionkit.OccasionIconReceiver";
         private const string ResourcePrefix = "occasionkit_";
+        private const string ColorsFile = ResourcePrefix + "colors.xml";
 
         private static readonly (string folder, float scale)[] Densities =
         {
@@ -41,6 +42,7 @@ namespace OccasionKit.EditorTools
             {
                 // The Java classes ship in every Android build: keep them under R8 so the runtime still finds them.
                 AddProguardRule(path);
+                RemovePreviousResources(Path.Combine(path, "src", "main", "res"));
                 return;
             }
 
@@ -175,6 +177,7 @@ namespace OccasionKit.EditorTools
 
         private static void WriteResources(string res, IReadOnlyList<AppIconVariant> icons, bool buildLegacy)
         {
+            RemovePreviousResources(res);
             var colors = new StringBuilder();
 
             foreach (var icon in icons)
@@ -227,8 +230,29 @@ namespace OccasionKit.EditorTools
             {
                 var values = Path.Combine(res, "values");
                 Directory.CreateDirectory(values);
-                File.WriteAllText(Path.Combine(values, "occasionkit_colors.xml"), $"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n{colors}</resources>\n");
+                File.WriteAllText(Path.Combine(values, ColorsFile), $"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n{colors}</resources>\n");
             }
+        }
+
+        /// <summary>
+        /// Deletes the resources an earlier build wrote. Unity reuses the Gradle project and keeps files it didn't export,
+        /// so an icon removed since then would leave an adaptive icon whose background color is gone, and AAPT fails.
+        /// </summary>
+        private static void RemovePreviousResources(string res)
+        {
+            if (!Directory.Exists(res))
+                return;
+
+            foreach (var directory in Directory.GetDirectories(res, "mipmap-*"))
+            {
+                foreach (var file in Directory.GetFiles(directory, ResourcePrefix + "*"))
+                    File.Delete(file);
+            }
+
+            var colors = Path.Combine(res, "values", ColorsFile);
+
+            if (File.Exists(colors))
+                File.Delete(colors);
         }
 
         private static void WriteAdaptiveIcon(string res, string folder, string name, string background, string monochrome)
